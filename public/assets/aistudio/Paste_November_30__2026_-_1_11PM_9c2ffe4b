@@ -1,0 +1,1063 @@
+```html
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>e-Hadir IPT | Sistem Pemantauan Kehadiran & Prestasi Pelajar</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js untuk visualisasi data interaktif -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.05); opacity: 0.4; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+        .qr-pulse {
+            animation: pulse-ring 2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+    <!-- Toast Notification Container (Pengganti alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Main Layout Wrapper -->
+    <div class="min-h-screen flex flex-col lg:flex-row">
+        
+        <!-- Sidebar Navigation (Desktop) & Top Header (Mobile) -->
+        <aside class="bg-slate-900 text-white w-full lg:w-72 flex-shrink-0 flex flex-col justify-between shadow-xl z-20">
+            <div>
+                <!-- Brand Header -->
+                <div class="p-6 flex items-center justify-between lg:justify-start gap-3 border-b border-slate-800">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-indigo-600 p-2.5 rounded-xl shadow-lg shadow-indigo-500/30">
+                            <i data-lucide="graduation-cap" class="w-6 h-6 text-white"></i>
+                        </div>
+                        <div>
+                            <h1 class="font-bold text-lg tracking-tight leading-none">e-Hadir <span class="text-indigo-400">IPT</span></h1>
+                            <p class="text-xs text-slate-400 mt-1">Pemantauan & Intervensi</p>
+                        </div>
+                    </div>
+                    <!-- Mobile Menu Toggle -->
+                    <button id="mobile-menu-btn" class="lg:hidden p-2 rounded-lg text-slate-300 hover:bg-slate-800">
+                        <i data-lucide="menu" class="w-6 h-6"></i>
+                    </button>
+                </div>
+
+                <!-- Navigation Links -->
+                <nav id="sidebar-nav" class="hidden lg:flex flex-col gap-1.5 p-4">
+                    <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn active flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all bg-indigo-600 text-white shadow-md shadow-indigo-900/50">
+                        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                        <span>Papan Pemuka (Dashboard)</span>
+                    </button>
+                    <button onclick="switchTab('attendance')" data-tab="attendance" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                        <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+                        <span>Rekod Kehadiran Kuliah</span>
+                    </button>
+                    <button onclick="switchTab('at-risk')" data-tab="at-risk" class="nav-btn flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                        <div class="flex items-center gap-3">
+                            <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-400"></i>
+                            <span>Pelajar Berisiko (&lt;80%)</span>
+                        </div>
+                        <span id="sidebar-risk-badge" class="bg-rose-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+                    </button>
+                    <button onclick="openQRModal()" class="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-emerald-300 hover:bg-slate-800 hover:text-emerald-200 transition-all mt-2 border border-slate-800">
+                        <i data-lucide="qr-code" class="w-5 h-5"></i>
+                        <span>Jana Kod QR Kehadiran</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Lecturer Profile Footer -->
+            <div class="hidden lg:block p-4 border-t border-slate-800">
+                <div class="bg-slate-800/60 p-3.5 rounded-xl flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300 font-bold">
+                        DR
+                    </div>
+                    <div class="overflow-hidden">
+                        <p class="text-sm font-medium text-white truncate">Dr. Amira Syahira</p>
+                        <p class="text-xs text-slate-400 truncate">Fakulti Teknologi Maklumat</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 flex flex-col min-w-0 overflow-x-hidden">
+            
+            <!-- Top Context Header -->
+            <header class="bg-white border-b border-slate-200 px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 sticky top-0 z-10">
+                <div>
+                    <div class="flex items-center gap-2 text-xs font-medium text-indigo-600 mb-1">
+                        <span>SEMESTER 1 2026/2027</span>
+                        <span>•</span>
+                        <span>MINGGU KULIAH KE-10</span>
+                    </div>
+                    <h2 id="page-title" class="text-xl sm:text-2xl font-bold text-slate-900">Papan Pemuka Pemantauan Kehadiran</h2>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                    <!-- Course Selector -->
+                    <div class="relative">
+                        <select id="course-selector" onchange="handleCourseChange()" class="appearance-none bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium rounded-xl pl-4 pr-10 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 cursor-pointer">
+                            <option value="ALL">Semua Kursus (3 Subjek)</option>
+                            <option value="CSF3102">CSF3102 - Kejuruteraan Perisian</option>
+                            <option value="DBM2043">DBM2043 - Pengurusan Perniagaan</option>
+                            <option value="CSC1104">CSC1104 - Struktur Data & Algoritma</option>
+                        </select>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 absolute right-3.5 top-3 pointer-events-none"></i>
+                    </div>
+
+                    <button onclick="openAddStudentModal()" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-sm transition-colors">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Daftar Pelajar</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Content Container -->
+            <div class="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+
+                <!-- Core Principle Banner (Dari Catatan Nota #3) -->
+                <div class="bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 rounded-2xl p-5 sm:p-6 text-white shadow-lg relative overflow-hidden">
+                    <div class="absolute right-0 top-0 opacity-10 pointer-events-none">
+                        <i data-lucide="book-open-check" class="w-40 h-40 -mr-6 -mt-6"></i>
+                    </div>
+                    <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div class="space-y-1.5 max-w-3xl">
+                            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/30 text-indigo-200 border border-indigo-400/30">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                <span>Objektif Teras Pemantauan IPT</span>
+                            </div>
+                            <p class="text-sm sm:text-base font-medium leading-relaxed text-slate-100">
+                                "Kehadiran pelajar yang konsisten menjadi indikator utama <span class="text-amber-300 font-semibold">disiplin dan kesungguhan</span> terhadap proses pembelajaran. Kehadiran rendah menjejaskan prestasi kerana kehilangan peluang menguasai kemahiran amali dan menyertai aktiviti kuliah."
+                            </p>
+                        </div>
+                        <button onclick="switchTab('attendance')" class="self-start md:self-center whitespace-nowrap bg-white text-indigo-950 hover:bg-indigo-50 font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow transition-all flex items-center gap-2">
+                            <span>Ambil Kehadiran Hari Ini</span>
+                            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TAB 1: DASHBOARD OVERVIEW -->
+                <section id="tab-dashboard" class="space-y-6">
+                    
+                    <!-- 4 Key Metric Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
+                        <!-- Metric 1: Purata Kehadiran -->
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Purata Kehadiran</span>
+                                <div class="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl">
+                                    <i data-lucide="users" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <div class="mt-4 flex items-baseline gap-2">
+                                <h3 id="stat-avg-attendance" class="text-3xl font-bold text-slate-900">0%</h3>
+                                <span class="text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">Sasaran ≥ 80%</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-2">Indikator disiplin & komitmen keseluruhan</p>
+                        </div>
+
+                        <!-- Metric 2: Pelajar Berisiko (<80%) -->
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Pelajar Berisiko (&lt;80%)</span>
+                                <div class="p-2.5 bg-rose-50 text-rose-600 rounded-xl">
+                                    <i data-lucide="alert-octagon" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <div class="mt-4 flex items-baseline gap-2">
+                                <h3 id="stat-at-risk" class="text-3xl font-bold text-rose-600">0</h3>
+                                <span class="text-xs font-medium text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full">Perlu Intervensi</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-2">Berisiko dihalang menduduki peperiksaan akhir</p>
+                        </div>
+
+                        <!-- Metric 3: Indeks Penguasaan Kemahiran -->
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Penguasaan Kemahiran</span>
+                                <div class="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl">
+                                    <i data-lucide="award" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <div class="mt-4 flex items-baseline gap-2">
+                                <h3 id="stat-skill-index" class="text-3xl font-bold text-slate-900">0%</h3>
+                                <span class="text-xs font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">Korelasi Positif</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-2">Berdasarkan penyertaan makmal & aktiviti kelas</p>
+                        </div>
+
+                        <!-- Metric 4: Sesi Kuliah & Penyertaan -->
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Sesi Kuliah Selesai</span>
+                                <div class="p-2.5 bg-amber-50 text-amber-600 rounded-xl">
+                                    <i data-lucide="calendar-check" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <div class="mt-4 flex items-baseline gap-2">
+                                <h3 id="stat-total-sessions" class="text-3xl font-bold text-slate-900">10 / 14</h3>
+                                <span class="text-xs font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">Minggu 10</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-2">4 minggu kuliah berbaki sebelum peperiksaan</p>
+                        </div>
+                    </div>
+
+                    <!-- Charts Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Chart 1: Trend Kehadiran Mingguan -->
+                        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                                <div>
+                                    <h3 class="text-base font-bold text-slate-900">Trend Kehadiran Mingguan (Minggu 1–10)</h3>
+                                    <p class="text-xs text-slate-500">Mengesan penurunan awal kehadiran pelajar sepanjang semester</p>
+                                </div>
+                                <span class="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg self-start">
+                                    <span class="w-2 h-2 rounded-full bg-rose-500"></span> Had Minimum 80%
+                                </span>
+                            </div>
+                            <div class="relative h-64 w-full">
+                                <canvas id="weeklyTrendChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Chart 2: Korelasi Kehadiran vs Penguasaan Kemahiran & Prestasi -->
+                        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                                <div>
+                                    <h3 class="text-base font-bold text-slate-900">Impak Kehadiran Terhadap Prestasi & Kemahiran</h3>
+                                    <p class="text-xs text-slate-500">Perbandingan skor penilaian berterusan mengikut tahap kehadiran</p>
+                                </div>
+                                <span class="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg self-start">
+                                    <i data-lucide="trending-up" class="w-3.5 h-3.5"></i> Bukti Empirikal
+                                </span>
+                            </div>
+                            <div class="relative h-64 w-full">
+                                <canvas id="correlationChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Action Summary Table -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900">Ringkasan Prestasi & Disiplin Pelajar Terkini</h3>
+                                <p class="text-xs text-slate-500">Menunjukkan hubungan langsung antara peratus kehadiran, penguasaan kemahiran dan status amaran</p>
+                            </div>
+                            <button onclick="switchTab('at-risk')" class="text-sm font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+                                <span>Lihat Semua Pelajar Berisiko</span>
+                                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50/80 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
+                                        <th class="py-3.5 px-6 font-semibold">Pelajar / No. Matrik</th>
+                                        <th class="py-3.5 px-4 font-semibold">Kursus</th>
+                                        <th class="py-3.5 px-4 font-semibold">Peratus Kehadiran</th>
+                                        <th class="py-3.5 px-4 font-semibold">Skor Kemahiran Amali</th>
+                                        <th class="py-3.5 px-6 font-semibold">Status Disiplin</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashboard-summary-tbody" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Populated by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 2: REKOD KEHADIRAN KULIAH (ROLL CALL) -->
+                <section id="tab-attendance" class="hidden space-y-6">
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-900">Daftar Kehadiran Sesi Kuliah (Minggu 11 - Sesi Semasa)</h3>
+                                <p class="text-sm text-slate-500 mt-0.5">Tandakan kehadiran pelajar secara langsung. Sistem mengira semula kelayakan peperiksaan secara automatik.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <button onclick="markAllPresent()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-colors flex items-center gap-1.5">
+                                    <i data-lucide="check-check" class="w-4 h-4"></i>
+                                    <span>Tanda Semua Hadir</span>
+                                </button>
+                                <button onclick="openQRModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors flex items-center gap-1.5">
+                                    <i data-lucide="qr-code" class="w-4 h-4"></i>
+                                    <span>Imbasan QR Pelajar</span>
+                                </button>
+                                <button onclick="saveCurrentSession()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-colors flex items-center gap-1.5">
+                                    <i data-lucide="save" class="w-4 h-4"></i>
+                                    <span>Simpan & Kemaskini Rekod</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Search & Filter Bar -->
+                        <div class="py-4 flex flex-col sm:flex-row gap-3 justify-between items-center">
+                            <div class="relative w-full sm:w-80">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+                                <input type="text" id="search-student" onkeyup="renderAttendanceTable()" placeholder="Cari nama atau no. matrik..." class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div class="flex items-center gap-4 text-xs text-slate-600 w-full sm:w-auto justify-end">
+                                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Hadir</span>
+                                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Lewat</span>
+                                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span> Cuti Sakit (MC)</span>
+                                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Tidak Hadir</span>
+                            </div>
+                        </div>
+
+                        <!-- Interactive Roll Call Table -->
+                        <div class="overflow-x-auto rounded-xl border border-slate-200">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+                                        <th class="py-3.5 px-5 font-semibold">Pelajar</th>
+                                        <th class="py-3.5 px-4 font-semibold">Kursus</th>
+                                        <th class="py-3.5 px-4 font-semibold text-center">Rekod Terkumpul</th>
+                                        <th class="py-3.5 px-4 font-semibold text-center">Status Sesi Ini</th>
+                                        <th class="py-3.5 px-5 font-semibold text-right">Unjuran Peratus</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="attendance-roster-tbody" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Populated by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 3: PELAJAR BERISIKO & INTERVENSI -->
+                <section id="tab-at-risk" class="hidden space-y-6">
+                    <div class="bg-rose-50 border border-rose-200 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div class="flex items-start gap-3.5">
+                            <div class="p-2.5 bg-rose-100 text-rose-600 rounded-xl mt-0.5">
+                                <i data-lucide="shield-alert" class="w-6 h-6"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-base font-bold text-rose-950">Tindakan Intervensi Awal Akademik</h3>
+                                <p class="text-sm text-rose-800 mt-0.5">Pelajar dengan kehadiran di bawah <strong>80%</strong> berisiko kehilangan kemahiran praktikal serta dikenakan surat amaran atau halangan peperiksaan (Barred).</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="at-risk-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <!-- Populated dynamically with at-risk student cards -->
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL 1: Simulasi Kod QR Kehadiran (Untuk Pelajar Imbas) -->
+    <div id="qr-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100 text-center space-y-5 relative animate-fade-in">
+            <button onclick="closeQRModal()" class="absolute right-5 top-5 text-slate-400 hover:text-slate-700 p-1.5 rounded-full hover:bg-slate-100">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                <span>SESI IMBASAN AKTIF</span>
+            </div>
+
+            <div>
+                <h3 class="text-xl font-bold text-slate-900">Kod QR Kehadiran Kuliah</h3>
+                <p id="qr-course-label" class="text-sm text-slate-500 mt-1">CSF3102 - Kejuruteraan Perisian (Minggu 11)</p>
+            </div>
+
+            <!-- Simulated High-Contrast QR SVG -->
+            <div class="mx-auto w-52 h-52 bg-white p-4 rounded-2xl border-2 border-indigo-100 shadow-inner flex items-center justify-center relative qr-pulse">
+                <svg viewBox="0 0 100 100" class="w-full h-full text-slate-900 fill-current">
+                    <!-- QR Corner Squares -->
+                    <path d="M10,10 h25 v25 h-25 z M15,15 v15 h15 v-15 z M20,20 h5 v5 h-5 z"/>
+                    <path d="M65,10 h25 v25 h-25 z M70,15 v15 h15 v-15 z M75,20 h5 v5 h-5 z"/>
+                    <path d="M10,65 h25 v25 h-25 z M15,70 v15 h15 v-15 z M20,75 h5 v5 h-5 z"/>
+                    <!-- Simulated Data Matrix -->
+                    <rect x="42" y="12" width="6" height="6"/><rect x="52" y="18" width="6" height="12"/>
+                    <rect x="42" y="30" width="12" height="6"/><rect x="12" y="42" width="12" height="6"/>
+                    <rect x="30" y="45" width="18" height="6"/><rect x="55" y="42" width="10" height="10"/>
+                    <rect x="72" y="45" width="16" height="6"/><rect x="42" y="60" width="8" height="14"/>
+                    <rect x="56" y="65" width="14" height="6"/><rect x="76" y="62" width="12" height="12"/>
+                    <rect x="45" y="80" width="18" height="8"/><rect x="70" y="82" width="15" height="6"/>
+                </svg>
+            </div>
+
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
+                <p class="text-xs text-slate-500">Kod PIN Alternatif Pelajar:</p>
+                <p id="qr-pin-code" class="text-2xl font-mono font-bold tracking-widest text-indigo-700 mt-0.5">IPT-8492</p>
+            </div>
+
+            <div class="pt-2 flex flex-col gap-2">
+                <button onclick="simulateStudentScan()" class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl text-sm shadow-md transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="smartphone" class="w-4 h-4"></i>
+                    <span>Simulasi Pelajar Imbas QR Sekarang</span>
+                </button>
+                <p class="text-[11px] text-slate-400">Klik butang di atas untuk menguji kemasukan kehadiran masa nyata.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: Pratonton Notis Amaran / Sesi Kaunseling -->
+    <div id="warning-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-100 space-y-5 relative">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 bg-rose-100 text-rose-600 rounded-xl">
+                        <i data-lucide="mail-warning" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-900">Notis Amaran & Intervensi Kaunseling</h3>
+                </div>
+                <button onclick="closeWarningModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-full">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="warning-letter-content" class="bg-slate-50 p-5 rounded-2xl border border-slate-200 text-sm text-slate-700 space-y-3 leading-relaxed">
+                <!-- Populated dynamically -->
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-2">
+                <button onclick="closeWarningModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Batal</button>
+                <button id="confirm-send-warning-btn" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm flex items-center gap-2">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                    <span>Hantar Notis Rasmi & Rekod</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: Daftar Pelajar Baharu -->
+    <div id="add-student-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100 space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                <h3 class="text-lg font-bold text-slate-900">Daftar Pelajar Baharu ke Sistem</h3>
+                <button onclick="closeAddStudentModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-full">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="add-student-form" onsubmit="handleAddStudent(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1.5">Nama Penuh Pelajar</label>
+                    <input type="text" id="new-student-name" required placeholder="Contoh: Nurul Ain Binti Zulkifli" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1.5">No. Matrik IPT</label>
+                    <input type="text" id="new-student-matric" required placeholder="Contoh: B032410199" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1.5">Kursus Berdaftar</label>
+                    <select id="new-student-course" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="CSF3102">CSF3102 - Kejuruteraan Perisian</option>
+                        <option value="DBM2043">DBM2043 - Pengurusan Perniagaan</option>
+                        <option value="CSC1104">CSC1104 - Struktur Data & Algoritma</option>
+                    </select>
+                </div>
+                <div class="pt-2 flex justify-end gap-3">
+                    <button type="button" onclick="closeAddStudentModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Batal</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">Simpan Pelajar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. DATA AWAL PELAJAR IPT (REALISTIK) ---
+        const coursesMap = {
+            'CSF3102': 'Kejuruteraan Perisian',
+            'DBM2043': 'Pengurusan Perniagaan',
+            'CSC1104': 'Struktur Data & Algoritma'
+        };
+
+        // Jumlah kuliah telah berlangsung = 10 sesi
+        let studentsData = [
+            { id: 1, name: "Ahmad Danial Bin Roslan", matric: "B032410012", course: "CSF3102", attended: 10, totalClasses: 10, skillScore: 92, todayStatus: "Hadir", warningSent: false },
+            { id: 2, name: "Nurul Izzah Binti Kamarudin", matric: "B032410045", course: "CSF3102", attended: 9, totalClasses: 10, skillScore: 88, todayStatus: "Hadir", warningSent: false },
+            { id: 3, name: "Muhammad Haziq Bin Zulkifli", matric: "B032410078", course: "CSF3102", attended: 6, totalClasses: 10, skillScore: 54, todayStatus: "Tidak Hadir", warningSent: false },
+            { id: 4, name: "Tan Wei Ming", matric: "B032410089", course: "CSF3102", attended: 10, totalClasses: 10, skillScore: 95, todayStatus: "Hadir", warningSent: false },
+            { id: 5, name: "Kavitha A/P Subramaniam", matric: "B032410102", course: "DBM2043", attended: 7, totalClasses: 10, skillScore: 63, todayStatus: "Lewat", warningSent: false },
+            { id: 6, name: "Siti Aisyah Binti Mohd Noor", matric: "B032410115", course: "DBM2043", attended: 9, totalClasses: 10, skillScore: 86, todayStatus: "Hadir", warningSent: false },
+            { id: 7, name: "Syed Amirul Hakim", matric: "B032410134", course: "DBM2043", attended: 5, totalClasses: 10, skillScore: 48, todayStatus: "Tidak Hadir", warningSent: true },
+            { id: 8, name: "Chong Jia Yi", matric: "B032410156", course: "CSC1104", attended: 10, totalClasses: 10, skillScore: 94, todayStatus: "Hadir", warningSent: false },
+            { id: 9, name: "Farah Nabila Binti Ismail", matric: "B032410171", course: "CSC1104", attended: 7, totalClasses: 10, skillScore: 61, todayStatus: "Tidak Hadir", warningSent: false },
+            { id: 10, name: "Aiman Hakim Bin Mazlan", matric: "B032410188", course: "CSC1104", attended: 8, totalClasses: 10, skillScore: 79, todayStatus: "Hadir", warningSent: false }
+        ];
+
+        let currentTab = 'dashboard';
+        let selectedCourse = 'ALL';
+        let weeklyChartInstance = null;
+        let correlationChartInstance = null;
+
+        // --- 2. INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            
+            // Mobile menu toggle
+            document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+                const nav = document.getElementById('sidebar-nav');
+                nav.classList.toggle('hidden');
+                nav.classList.toggle('flex');
+            });
+
+            refreshAllViews();
+        });
+
+        // --- 3. HELPER FUNCTIONS ---
+        function getFilteredStudents() {
+            if (selectedCourse === 'ALL') return studentsData;
+            return studentsData.filter(s => s.course === selectedCourse);
+        }
+
+        function calculatePercentage(student) {
+            return Math.round((student.attended / student.totalClasses) * 100);
+        }
+
+        function getStatusMeta(pct) {
+            if (pct >= 85) {
+                return { label: 'Cemerlang (Konsisten)', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200', barColor: 'bg-emerald-500' };
+            } else if (pct >= 80) {
+                return { label: 'Memuaskan (Minimum)', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200', barColor: 'bg-amber-500' };
+            } else if (pct >= 70) {
+                return { label: 'Amaran 1 (<80%)', badgeClass: 'bg-orange-50 text-orange-700 border-orange-200', barColor: 'bg-orange-500' };
+            } else {
+                return { label: 'Kritikal / Halang Peperiksaan', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200', barColor: 'bg-rose-600' };
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgColors = type === 'success' ? 'bg-slate-900 text-white border-slate-700' : 'bg-rose-600 text-white border-rose-500';
+            const iconName = type === 'success' ? 'check-circle-2' : 'alert-circle';
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-xl border text-sm font-medium transform transition-all duration-300 translate-y-2 opacity-0 ${bgColors}`;
+            toast.innerHTML = `<i data-lucide="${iconName}" class="w-5 h-5 flex-shrink-0 text-emerald-400"></i><span>${message}</span>`;
+            
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // --- 4. NAVIGATION & FILTERING ---
+        function switchTab(tabName) {
+            currentTab = tabName;
+            
+            // Update active button styling
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.classList.add('bg-indigo-600', 'text-white', 'shadow-md', 'shadow-indigo-900/50');
+                    btn.classList.remove('text-slate-300', 'hover:bg-slate-800');
+                } else {
+                    btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-md', 'shadow-indigo-900/50');
+                    btn.classList.add('text-slate-300', 'hover:bg-slate-800');
+                }
+            });
+
+            // Toggle sections
+            ['dashboard', 'attendance', 'at-risk'].forEach(t => {
+                const el = document.getElementById(`tab-${t}`);
+                if (t === tabName) el.classList.remove('hidden');
+                else el.classList.add('hidden');
+            });
+
+            // Update Title
+            const titles = {
+                'dashboard': 'Papan Pemuka Pemantauan Kehadiran',
+                'attendance': 'Rekod Kehadiran & Penglibatan Kuliah',
+                'at-risk': 'Analisis Pelajar Berisiko & Intervensi Awal'
+            };
+            document.getElementById('page-title').textContent = titles[tabName];
+
+            // Close mobile nav if open
+            if (window.innerWidth < 1024) {
+                document.getElementById('sidebar-nav').classList.add('hidden');
+                document.getElementById('sidebar-nav').classList.remove('flex');
+            }
+
+            refreshAllViews();
+        }
+
+        function handleCourseChange() {
+            selectedCourse = document.getElementById('course-selector').value;
+            refreshAllViews();
+        }
+
+        function refreshAllViews() {
+            updateMetrics();
+            renderDashboardSummary();
+            renderAttendanceTable();
+            renderAtRiskCards();
+            renderCharts();
+            lucide.createIcons();
+        }
+
+        // --- 5. METRICS & DASHBOARD RENDERING ---
+        function updateMetrics() {
+            const list = getFilteredStudents();
+            if (list.length === 0) return;
+
+            const totalPct = list.reduce((acc, s) => acc + calculatePercentage(s), 0);
+            const avgAttendance = Math.round(totalPct / list.length);
+
+            const atRiskList = list.filter(s => calculatePercentage(s) < 80);
+            const allAtRiskCount = studentsData.filter(s => calculatePercentage(s) < 80).length;
+
+            const avgSkill = Math.round(list.reduce((acc, s) => acc + s.skillScore, 0) / list.length);
+
+            document.getElementById('stat-avg-attendance').textContent = `${avgAttendance}%`;
+            document.getElementById('stat-at-risk').textContent = `${atRiskList.length} Pelajar`;
+            document.getElementById('stat-skill-index').textContent = `${avgSkill}%`;
+            document.getElementById('sidebar-risk-badge').textContent = allAtRiskCount;
+        }
+
+        function renderDashboardSummary() {
+            const tbody = document.getElementById('dashboard-summary-tbody');
+            const list = getFilteredStudents();
+
+            tbody.innerHTML = list.map(student => {
+                const pct = calculatePercentage(student);
+                const meta = getStatusMeta(pct);
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="py-3.5 px-6">
+                            <div class="font-semibold text-slate-900">${student.name}</div>
+                            <div class="text-xs text-slate-500">${student.matric}</div>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700">
+                                ${student.course}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-24 bg-slate-200 rounded-full h-2 overflow-hidden">
+                                    <div class="${meta.barColor} h-2 rounded-full" style="width: ${pct}%"></div>
+                                </div>
+                                <span class="font-bold text-slate-800 text-xs">${pct}%</span>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-semibold text-slate-800">${student.skillScore}%</span>
+                                <span class="text-xs text-slate-400">(${student.skillScore >= 75 ? 'Tinggi' : 'Perlu Bimbingan'})</span>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-6">
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${meta.badgeClass}">
+                                ${meta.label}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // --- 6. ATTENDANCE ROLL CALL LOGIC ---
+        function renderAttendanceTable() {
+            const tbody = document.getElementById('attendance-roster-tbody');
+            const searchQuery = (document.getElementById('search-student')?.value || '').toLowerCase();
+            
+            const list = getFilteredStudents().filter(s => 
+                s.name.toLowerCase().includes(searchQuery) || 
+                s.matric.toLowerCase().includes(searchQuery)
+            );
+
+            const statuses = ['Hadir', 'Lewat', 'MC', 'Tidak Hadir'];
+
+            tbody.innerHTML = list.map(student => {
+                const pct = calculatePercentage(student);
+                const isLow = pct < 80;
+
+                const statusButtons = statuses.map(st => {
+                    const isSelected = student.todayStatus === st;
+                    let activeStyle = 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+                    
+                    if (isSelected) {
+                        if (st === 'Hadir') activeStyle = 'bg-emerald-600 text-white border-emerald-600 shadow-sm';
+                        if (st === 'Lewat') activeStyle = 'bg-amber-500 text-white border-amber-500 shadow-sm';
+                        if (st === 'MC') activeStyle = 'bg-blue-600 text-white border-blue-600 shadow-sm';
+                        if (st === 'Tidak Hadir') activeStyle = 'bg-rose-600 text-white border-rose-600 shadow-sm';
+                    }
+
+                    return `
+                        <button onclick="setStudentStatus(${student.id}, '${st}')" 
+                            class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all ${activeStyle}">
+                            ${st}
+                        </button>
+                    `;
+                }).join('');
+
+                return `
+                    <tr class="hover:bg-slate-50/70 transition-colors">
+                        <td class="py-3.5 px-5">
+                            <div class="font-semibold text-slate-900">${student.name}</div>
+                            <div class="text-xs text-slate-500">${student.matric}</div>
+                        </td>
+                        <td class="py-3.5 px-4 text-xs font-medium text-slate-600">${student.course}</td>
+                        <td class="py-3.5 px-4 text-center text-xs font-semibold text-slate-700">
+                            ${student.attended} / ${student.totalClasses} Sesi
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <div class="flex flex-wrap items-center justify-center gap-1.5">
+                                ${statusButtons}
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-5 text-right">
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold ${isLow ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                                ${pct}%
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function setStudentStatus(studentId, newStatus) {
+            const student = studentsData.find(s => s.id === studentId);
+            if (!student) return;
+
+            const prevStatus = student.todayStatus;
+            student.todayStatus = newStatus;
+
+            // Simulasi kesan langsung kepada jumlah kehadiran & skor kemahiran
+            const countsAsPresent = (st) => (st === 'Hadir' || st === 'Lewat' || st === 'MC');
+            
+            if (!countsAsPresent(prevStatus) && countsAsPresent(newStatus)) {
+                student.attended = Math.min(student.totalClasses, student.attended + 1);
+                student.skillScore = Math.min(100, student.skillScore + 4);
+            } else if (countsAsPresent(prevStatus) && !countsAsPresent(newStatus)) {
+                student.attended = Math.max(0, student.attended - 1);
+                student.skillScore = Math.max(30, student.skillScore - 5);
+            }
+
+            refreshAllViews();
+        }
+
+        function markAllPresent() {
+            getFilteredStudents().forEach(s => {
+                if (s.todayStatus === 'Tidak Hadir') {
+                    s.attended = Math.min(s.totalClasses, s.attended + 1);
+                    s.skillScore = Math.min(100, s.skillScore + 4);
+                }
+                s.todayStatus = 'Hadir';
+            });
+            refreshAllViews();
+            showToast('Semua pelajar bagi kursus dipilih telah ditanda Hadir.');
+        }
+
+        function saveCurrentSession() {
+            showToast('Rekod kehadiran sesi kuliah berjaya disimpan & diselaraskan ke pangkalan data IPT.');
+        }
+
+        // --- 7. AT-RISK STUDENTS & INTERVENTION ---
+        function renderAtRiskCards() {
+            const container = document.getElementById('at-risk-cards-grid');
+            const atRiskList = getFilteredStudents().filter(s => calculatePercentage(s) < 80);
+
+            if (atRiskList.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full bg-white p-10 rounded-2xl border border-slate-200 text-center space-y-2">
+                        <div class="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
+                            <i data-lucide="check-circle" class="w-6 h-6"></i>
+                        </div>
+                        <h4 class="text-base font-bold text-slate-900">Tiada Pelajar Berisiko Dikesan</h4>
+                        <p class="text-sm text-slate-500">Semua pelajar dalam kategori ini mengekalkan kehadiran ≥ 80%.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = atRiskList.map(student => {
+                const pct = calculatePercentage(student);
+                const missedClasses = student.totalClasses - student.attended;
+
+                return `
+                    <div class="bg-white rounded-2xl border border-rose-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+                        <div>
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <span class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-md">${student.course}</span>
+                                    <h4 class="text-base font-bold text-slate-900 mt-1.5">${student.name}</h4>
+                                    <p class="text-xs text-slate-500">No. Matrik: ${student.matric}</p>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-2xl font-extrabold text-rose-600">${pct}%</span>
+                                    <p class="text-[11px] font-semibold text-rose-500">Terlepas ${missedClasses} Sesi</p>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 bg-slate-50 p-3 rounded-xl border border-slate-100 space-y-1.5 text-xs">
+                                <div class="flex justify-between">
+                                    <span class="text-slate-500">Tahap Penguasaan Kemahiran:</span>
+                                    <span class="font-bold text-amber-700">${student.skillScore}% (Terjejas akibat ponteng)</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-500">Status Tindakan:</span>
+                                    <span class="font-semibold ${student.warningSent ? 'text-emerald-600' : 'text-rose-600'}">
+                                        ${student.warningSent ? 'Notis Amaran & Kaunseling Dihantar' : 'Menunggu Tindakan Pensyarah'}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-3">
+                            <button onclick="openWarningModal(${student.id})" class="w-full py-2.5 px-4 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-2 ${student.warningSent ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-rose-600 text-white hover:bg-rose-700 shadow-sm'}">
+                                <i data-lucide="mail" class="w-4 h-4"></i>
+                                <span>${student.warningSent ? 'Hantar Semula Notis Amaran' : 'Jana Surat Amaran & Sesi Kaunseling'}</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // --- 8. CHARTS (CHART.JS) ---
+        function renderCharts() {
+            const list = getFilteredStudents();
+
+            // 1. Weekly Trend Chart
+            const ctxWeekly = document.getElementById('weeklyTrendChart').getContext('2d');
+            if (weeklyChartInstance) weeklyChartInstance.destroy();
+
+            weeklyChartInstance = new Chart(ctxWeekly, {
+                type: 'line',
+                data: {
+                    labels: ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10'],
+                    datasets: [
+                        {
+                            label: 'Purata Kehadiran (%)',
+                            data: [98, 96, 94, 91, 88, 86, 82, 79, 81, Math.round(list.reduce((a, b) => a + calculatePercentage(b), 0) / list.length)],
+                            borderColor: '#4f46e5',
+                            backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                            borderWidth: 3,
+                            tension: 0.35,
+                            fill: true,
+                            pointBackgroundColor: '#4f46e5',
+                            pointRadius: 4
+                        },
+                        {
+                            label: 'Had Minimum IPT (80%)',
+                            data: [80, 80, 80, 80, 80, 80, 80, 80, 80, 80],
+                            borderColor: '#e11d48',
+                            borderWidth: 2,
+                            borderDash: [6, 6],
+                            pointRadius: 0,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            min: 50,
+                            max: 100,
+                            grid: { color: '#f1f5f9' },
+                            ticks: { callback: val => val + '%', font: { size: 11 } }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+
+            // 2. Correlation Chart (Kehadiran vs Penguasaan Kemahiran)
+            const ctxCorr = document.getElementById('correlationChart').getContext('2d');
+            if (correlationChartInstance) correlationChartInstance.destroy();
+
+            const sampleStudents = list.slice(0, 7);
+
+            correlationChartInstance = new Chart(ctxCorr, {
+                type: 'bar',
+                data: {
+                    labels: sampleStudents.map(s => s.name.split(' ')[0]),
+                    datasets: [
+                        {
+                            label: 'Kehadiran (%)',
+                            data: sampleStudents.map(s => calculatePercentage(s)),
+                            backgroundColor: '#6366f1',
+                            borderRadius: 6
+                        },
+                        {
+                            label: 'Penguasaan Kemahiran (%)',
+                            data: sampleStudents.map(s => s.skillScore),
+                            backgroundColor: '#10b981',
+                            borderRadius: 6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { boxWidth: 12, font: { size: 11 } }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            min: 0,
+                            max: 100,
+                            grid: { color: '#f1f5f9' },
+                            ticks: { callback: val => val + '%', font: { size: 11 } }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- 9. MODALS INTERACTION ---
+        function openQRModal() {
+            const modal = document.getElementById('qr-modal');
+            const label = selectedCourse === 'ALL' ? 'CSF3102 - Kejuruteraan Perisian' : `${selectedCourse} - ${coursesMap[selectedCourse]}`;
+            document.getElementById('qr-course-label').textContent = `${label} (Sesi Semasa)`;
+            document.getElementById('qr-pin-code').textContent = `IPT-${Math.floor(1000 + Math.random() * 9000)}`;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeQRModal() {
+            const modal = document.getElementById('qr-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function simulateStudentScan() {
+            // Cari seorang pelajar yang statusnya Tidak Hadir dan tukar kepada Hadir
+            const target = studentsData.find(s => s.todayStatus === 'Tidak Hadir');
+            if (target) {
+                setStudentStatus(target.id, 'Hadir');
+                showToast(`Imbasan QR berjaya! ${target.name} (${target.matric}) direkodkan Hadir.`);
+            } else {
+                showToast('Semua pelajar telah merekodkan kehadiran melalui QR bagi sesi ini.');
+            }
+            closeQRModal();
+        }
+
+        function openWarningModal(studentId) {
+            const student = studentsData.find(s => s.id === studentId);
+            if (!student) return;
+
+            const pct = calculatePercentage(student);
+            const modal = document.getElementById('warning-modal');
+            const content = document.getElementById('warning-letter-content');
+
+            content.innerHTML = `
+                <p class="font-bold text-slate-900">PERKARA: NOTIS AMARAN KEHADIRAN KULIAH & RUJUKAN KAUNSELING AKADEMIK</p>
+                <p>Kepada: <strong>${student.name}</strong> (${student.matric})</p>
+                <p>Kursus: <strong>${student.course} - ${coursesMap[student.course]}</strong></p>
+                <p>Rekod sistem menunjukkan peratus kehadiran anda kini berada pada tahap <strong>${pct}%</strong> (di bawah syarat minimum 80% yang ditetapkan oleh pihak IPT).</p>
+                <p>Kehadiran yang tidak konsisten menjejaskan penguasaan kemahiran amali serta penyertaan aktiviti pembelajaran anda. Sila hadir berjumpa Penasihat Akademik dalam tempoh <strong>3 hari bekerja</strong> bagi mengelakkan tindakan halangan peperiksaan akhir.</p>
+            `;
+
+            const confirmBtn = document.getElementById('confirm-send-warning-btn');
+            confirmBtn.onclick = () => {
+                student.warningSent = true;
+                closeWarningModal();
+                refreshAllViews();
+                showToast(`Notis amaran rasmi telah dihantar kepada emel & portal ${student.name}.`);
+            };
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeWarningModal() {
+            const modal = document.getElementById('warning-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function openAddStudentModal() {
+            const modal = document.getElementById('add-student-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeAddStudentModal() {
+            const modal = document.getElementById('add-student-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleAddStudent(e) {
+            e.preventDefault();
+            const name = document.getElementById('new-student-name').value.trim();
+            const matric = document.getElementById('new-student-matric').value.trim().toUpperCase();
+            const course = document.getElementById('new-student-course').value;
+
+            if (!name || !matric) return;
+
+            studentsData.unshift({
+                id: Date.now(),
+                name,
+                matric,
+                course,
+                attended: 10,
+                totalClasses: 10,
+                skillScore: 90,
+                todayStatus: 'Hadir',
+                warningSent: false
+            });
+
+            document.getElementById('add-student-form').reset();
+            closeAddStudentModal();
+            refreshAllViews();
+            showToast(`Pelajar ${name} berjaya didaftarkan ke dalam sistem.`);
+        }
+    </script>
+</body>
+</html>
+```

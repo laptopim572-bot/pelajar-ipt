@@ -1,0 +1,6 @@
+{
+  "name": "e-Hadir IPT",
+  "description": "Sistem Pemantauan Kehadiran, Penguasaan Kemahiran & Intervensi Awal Pelajar IPT",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
